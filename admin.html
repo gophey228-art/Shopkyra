@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Trị Duyệt Thẻ</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen p-6">
+
+    <div class="max-w-5xl mx-auto space-y-6">
+        <div class="flex justify-between items-center border-b border-gray-800 pb-4">
+            <div>
+                <h1 class="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-400 to-amber-500 uppercase tracking-wider">
+                    Bảng Điều Khiển Admin
+                </h1>
+                <p class="text-xs text-gray-400">Kiểm tra mã thẻ thủ công và xác nhận nạp kim cương</p>
+            </div>
+        </div>
+
+        <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-xl">
+            <div class="p-4 bg-gray-900/50 font-bold text-sm text-gray-300 border-b border-gray-800">
+                Danh sách thẻ cào chờ xử lý
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-gray-950 text-gray-400 uppercase text-[10px] tracking-wider border-b border-gray-800">
+                            <th class="p-4">Thời gian</th>
+                            <th class="p-4">ID Người chơi</th>
+                            <th class="p-4">Mệnh giá</th>
+                            <th class="p-4">Mã số thẻ</th>
+                            <th class="p-4">Số Seri</th>
+                            <th class="p-4">Trạng thái</th>
+                            <th class="p-4 text-center">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cardTableBody" class="divide-y divide-gray-800/50 text-gray-300">
+                        <tr id="noCardRow">
+                            <td colspan="7" class="p-8 text-center text-gray-500">Hiện tại không có thẻ nào.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 🛑 THAY ĐOẠN CẤU HÌNH NÀY GIỐNG HỆT NHƯ FILE INDEX.HTML
+        // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCo7f5yj_dYAZTJoisAV9rBgcccoXuXg5I",
+  authDomain: "hungne.firebaseapp.com",
+  projectId: "hungne",
+  storageBucket: "hungne.firebasestorage.app",
+  messagingSenderId: "11152627874",
+  appId: "1:11152627874:web:fb07a2e8ed4e8242221ffb",
+  measurementId: "G-D79B1Z2J14"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const tableBody = document.getElementById('cardTableBody');
+
+        window.updateCardStatus = async function(cardId, newStatus) {
+            const actionText = newStatus === 'success' ? 'XÁC NHẬN ĐÚNG' : 'HỦY THẺ THẤT BẠI';
+            if(confirm(`Bạn muốn ${actionText} thẻ này chứ?`)) {
+                try {
+                    await updateDoc(doc(db, "cards", cardId), { status: newStatus });
+                } catch (error) {
+                    alert("Lỗi: " + error.message);
+                }
+            }
+        }
+
+        const q = query(collection(db, "cards"), orderBy("createdAt", "desc"));
+        onSnapshot(q, (querySnapshot) => {
+            tableBody.innerHTML = "";
+            querySnapshot.forEach((doc) => {
+                const card = doc.data();
+                const cardId = doc.id;
+                const timeStr = new Date(card.createdAt).toLocaleTimeString('vi-VN');
+
+                let statusBadge = "", actionButtons = "";
+                if (card.status === 'pending') {
+                    statusBadge = `<span class="text-yellow-500 font-medium">Chờ duyệt</span>`;
+                    actionButtons = `
+                        <div class="flex justify-center gap-2">
+                            <button onclick="updateCardStatus('${cardId}', 'success')" class="bg-green-600 text-white font-bold px-2 py-1 rounded">✓ Duyệt</button>
+                            <button onclick="updateCardStatus('${cardId}', 'failed')" class="bg-red-600 text-white font-bold px-2 py-1 rounded">✕ Hủy</button>
+                        </div>`;
+                } else {
+                    statusBadge = card.status === 'success' ? `<span class="text-green-400">Thành công</span>` : `<span class="text-red-400">Đã hủy</span>`;
+                    actionButtons = `<span class="text-gray-500 block text-center">Xong</span>`;
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-4 text-gray-400">${timeStr}</td>
+                    <td class="p-4 font-bold text-cyan-400">${card.userId}</td>
+                    <td class="p-4 font-bold text-gray-200">${card.menhGia.toLocaleString()}đ</td>
+                    <td class="p-4 text-amber-400 font-mono">${card.maThe}</td>
+                    <td class="p-4 text-gray-400 font-mono">${card.seri}</td>
+                    <td class="p-4">${statusBadge}</td>
+                    <td class="p-4">${actionButtons}</td>`;
+                tableBody.appendChild(tr);
+            });
+            if (querySnapshot.size === 0) {
+                tableBody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-500">Chưa có thẻ nào.</td></tr>`;
+            }
+        });
+    </script>
+</body>
+</html>
