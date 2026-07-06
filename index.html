@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Nạp Thẻ Nhận Kim Cương</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>body { background: linear-gradient(135deg, #1a1c29 0%, #10111a 100%); }</style>
+</head>
+<body class="text-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-6">
+        <div class="text-center space-y-2">
+            <h1 class="text-2xl font-black tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 uppercase">
+                Nạp Thẻ Nhận Kim Cương
+            </h1>
+            <p class="text-gray-400 text-sm">Hệ thống duyệt thẻ tự động / thủ công an toàn</p>
+        </div>
+
+        <div class="bg-gray-950/50 rounded-xl p-4 border border-gray-800/60 text-xs text-gray-400 space-y-1">
+            <h3 class="text-sm font-bold text-gray-300 mb-2">💎 Bảng giá quy đổi Viettel:</h3>
+            <div class="flex justify-between"><span>10,000đ</span> <span class="font-bold text-cyan-400">100 💎</span></div>
+            <div class="flex justify-between"><span>20,000đ</span> <span class="font-bold text-cyan-400">210 💎</span></div>
+            <div class="flex justify-between"><span>50,000đ</span> <span class="font-bold text-cyan-400">550 💎</span></div>
+            <div class="flex justify-between"><span>100,000đ</span> <span class="font-bold text-cyan-400">1,200 💎</span></div>
+        </div>
+
+        <form id="napTheForm" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">ID Game / Tên Tài Khoản</label>
+                <input type="text" id="userId" required placeholder="Nhập ID người chơi..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500 text-gray-100">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Mệnh giá thẻ</label>
+                <select id="menhGia" required class="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500 text-gray-300">
+                    <option value="">-- Chọn mệnh giá --</option>
+                    <option value="10000">10,000đ (Nhận 100 💎)</option>
+                    <option value="20000">20,000đ (Nhận 210 💎)</option>
+                    <option value="50000">50,000đ (Nhận 550 💎)</option>
+                    <option value="100000">100,000đ (Nhận 1,200 💎)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Mã số thẻ (Dưới lớp bạc)</label>
+                <input type="text" id="maThe" required placeholder="Nhập mã thẻ Viettel..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500 tracking-widest text-gray-100">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Số Seri thẻ</label>
+                <input type="text" id="seri" required placeholder="Nhập số seri..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-cyan-500 tracking-widest text-gray-100">
+            </div>
+            <button type="submit" id="btnSubmit" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white font-bold py-3 px-4 rounded-lg text-sm shadow-lg shadow-cyan-500/20 transition-all cursor-pointer">
+                TIẾN HÀNH NẠP THẺ
+            </button>
+        </form>
+
+        <div id="statusBox" class="hidden text-center p-3 rounded-lg text-xs font-medium"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 🛑 THAY THẾ ĐOẠN CẤU HÌNH FIREBASE CỦA BẠN VÀO ĐÂY
+        const firebaseConfig = {
+  apiKey: "AIzaSyCo7f5yj_dYAZTJoisAV9rBgcccoXuXg5I",
+  authDomain: "hungne.firebaseapp.com",
+  projectId: "hungne",
+  storageBucket: "hungne.firebasestorage.app",
+  messagingSenderId: "11152627874",
+  appId: "1:11152627874:web:fb07a2e8ed4e8242221ffb",
+  measurementId: "G-D79B1Z2J14"
+};
+
+
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const form = document.getElementById('napTheForm');
+        const statusBox = document.getElementById('statusBox');
+        const btnSubmit = document.getElementById('btnSubmit');
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = "ĐANG GỬI...";
+
+            const ticketData = {
+                userId: document.getElementById('userId').value,
+                menhGia: Number(document.getElementById('menhGia').value),
+                maThe: document.getElementById('maThe').value,
+                seri: document.getElementById('seri').value,
+                status: 'pending',
+                createdAt: new Date().getTime()
+            };
+
+            try {
+                const docRef = await addDoc(collection(db, "cards"), ticketData);
+                
+                statusBox.className = "text-center p-3 rounded-lg text-xs font-medium bg-yellow-500/10 text-yellow-400 border border-yellow-500/20";
+                statusBox.innerHTML = `⏳ Gửi thẻ thành công! Vui lòng giữ nguyên trang để hệ thống kiểm tra...`;
+                statusBox.classList.remove('hidden');
+
+                onSnapshot(doc(db, "cards", docRef.id), (docSnap) => {
+                    if (docSnap.exists()) {
+                        const currentStatus = docSnap.data().status;
+                        if (currentStatus === 'success') {
+                            statusBox.className = "text-center p-3 rounded-lg text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/20";
+                            statusBox.innerHTML = `🎉 <strong>Nạp thành công!</strong> Tài khoản <strong>${ticketData.userId}</strong> đã nhận được kim cương.`;
+                            form.reset();
+                            btnSubmit.disabled = false;
+                            btnSubmit.innerText = "TIẾN HÀNH NẠP THẺ";
+                        } else if (currentStatus === 'failed') {
+                            statusBox.className = "text-center p-3 rounded-lg text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20";
+                            statusBox.innerHTML = `❌ <strong>Thẻ lỗi hoặc sai mệnh giá!</strong> Vui lòng kiểm tra lại.`;
+                            btnSubmit.disabled = false;
+                            btnSubmit.innerText = "TIẾN HÀNH NẠP THẺ";
+                        }
+                    }
+                });
+
+            } catch (error) {
+                alert("Lỗi: " + error.message);
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = "TIẾN HÀNH NẠP THẺ";
+            }
+        });
+    </script>
+</body>
+</html>
